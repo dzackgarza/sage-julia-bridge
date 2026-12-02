@@ -511,9 +511,13 @@ class Julia:
             }
         return self._encode_value(value)
 
-    def _encode_batch_step(self, step: JuliaBatchStep) -> dict[str, Any]:
-        encoded = {key: value for key, value in step.items() if key not in {"args", "kwargs", "value", "function", "index", "object", "other"}}
+    def _encode_batch_step(self, step: JuliaBatchStep) -> dict[str, str | StructuredValue | list[StructuredValue] | dict[str, StructuredValue]]:
         op = step["op"]
+        encoded: dict[str, str | StructuredValue | list[StructuredValue] | dict[str, StructuredValue]] = {"op": op}
+        if "bind" in step:
+            encoded["bind"] = step["bind"]
+        if "name" in step:
+            encoded["name"] = step["name"]
         if "function" in step:
             function = step["function"]
             encoded["function"] = function if isinstance(function, str) else self._encode_batch_value(function)
@@ -626,14 +630,19 @@ class Julia:
     @overload
     def batch(self, steps: Sequence[JuliaBatchStep], *, result: Literal["automatic"] = "automatic") -> JuliaValue: ...
 
-    def batch(self, steps: Sequence[JuliaBatchStep], *, result: Literal["automatic", "retained"] = "automatic") -> object:
+    def batch(self, steps: Sequence[JuliaBatchStep], *, result: Literal["automatic", "retained"] = "automatic") -> JuliaValue:
         """Run structured Julia operations with automatic or exact retained results."""
 
         if result not in ("automatic", "retained"):
             raise ValueError(f"invalid batch result policy: {result!r}")
         payload = json.dumps({"steps": [self._encode_batch_step(step) for step in steps], "retain": result == "retained"})
         response = self._request("batch", payload)
-        return self._decode_value(response.structured, response.display)
+        value: JuliaValue = self._decode_value(response.structured, response.display)
+        if result == "retained" and not isinstance(value, JuliaHandle):
+            raise JuliaProtocolError("retained batch response did not contain a Julia handle")
+        if value is not None and not isinstance(value, (bool, str, Element, Parent, JuliaHandle, list, tuple)):
+            raise JuliaProtocolError("batch response did not contain a supported value")
+        return value
 
     def version(self) -> str:
         return self.eval("VERSION")
