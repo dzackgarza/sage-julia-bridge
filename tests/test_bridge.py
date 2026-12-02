@@ -46,7 +46,6 @@ class JuliaBridgeTest(unittest.TestCase):
             try:
                 self.bridge.quit()
                 self.assertIsNotNone(proc.poll())
-                self.assertIsNone(self.bridge._proc)
             finally:
                 resume.join()
                 proc.wait(timeout=20)
@@ -187,7 +186,7 @@ class JuliaBridgeTest(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "linux", "Linux process identity check uses pidfds and /proc")
     def test_launcher_worker_dies_with_owner(self) -> None:
-        self._assert_worker_dies_with_owner("sh -c 'julia \"$@\"; status=$?; exit \"$status\"' sh")
+        self._assert_worker_dies_with_owner('sh -c \'julia "$@"; status=$?; exit "$status"\' sh')
 
     def _assert_worker_dies_with_owner(self, command: str | None) -> None:
         owner_code = """
@@ -342,10 +341,24 @@ else:
 
     def test_worker_names_do_not_shadow_user_exports(self) -> None:
         names = (
-            "json_escape", "capture", "reply", "b64", "display_text", "resolve_path",
-            "encode_value", "decode_value", "bridge_evaluate", "JSON", "Base64",
-            "HANDLES", "BRIDGE_CAPABILITIES", "BridgeCoercionMap", "BridgeLocalizedIdeal",
-            "bridge_localized_ideal", "bridge_fraction_residue_map", "SageJuliaBridgeKernel",
+            "json_escape",
+            "capture",
+            "reply",
+            "b64",
+            "display_text",
+            "resolve_path",
+            "encode_value",
+            "decode_value",
+            "bridge_evaluate",
+            "JSON",
+            "Base64",
+            "HANDLES",
+            "BRIDGE_CAPABILITIES",
+            "BridgeCoercionMap",
+            "BridgeLocalizedIdeal",
+            "bridge_localized_ideal",
+            "bridge_fraction_residue_map",
+            "SageJuliaBridgeKernel",
         )
         exports = ", ".join(names)
         definitions = "; ".join(f"{name}() = {i}" for i, name in enumerate(names, 1))

@@ -47,6 +47,7 @@ from sage_julia_bridge.errors import (
 from sage_julia_bridge.mrdi import decode_mrdi, encode_mrdi
 
 type StructuredValue = dict[str, Any]
+type JuliaValue = Any
 
 _JULIA_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_!]*")
 BRIDGE_PROTOCOL_VERSION = 1
@@ -568,7 +569,9 @@ class Julia:
         if not all(_JULIA_IDENTIFIER.fullmatch(part) for part in path.split(".")):
             raise ValueError(f"invalid Julia object path: {path!r}")
         response = self._request("resolve", path)
-        return self._decode_value(response.structured, response.display)
+        result = self._decode_value(response.structured, response.display)
+        assert isinstance(result, JuliaHandle)
+        return result
 
     def __call__(self, code: str) -> Any:
         return self.sage(code)
@@ -601,7 +604,7 @@ class Julia:
         response = self._request(op, payload)
         return self._decode_value(response.structured, response.display)
 
-    def batch(self, steps: list[dict[str, Any]], *, result: Literal["automatic", "retained"] = "automatic") -> Any:
+    def batch(self, steps: list[dict[str, JuliaValue]], *, result: Literal["automatic", "retained"] = "automatic") -> JuliaValue:
         """Run structured Julia operations with automatic or exact retained results."""
 
         if result not in ("automatic", "retained"):

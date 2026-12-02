@@ -157,9 +157,7 @@ identity_parent_matches(R, f) = parent(f) === R
                 polynomial = self.bridge.resolve(f"identity_f{index}")
                 called_generator = self.bridge.call("gen", ring, 1)
                 called_polynomial = self.bridge.call("+", generator, polynomial)
-                batch_polynomial = self.bridge.batch(
-                    [{"op": "call", "function": "+", "args": [generator, polynomial]}]
-                )
+                batch_polynomial = self.bridge.batch([{"op": "call", "function": "+", "args": [generator, polynomial]}])
                 nested_generator = self.bridge.call("gens", ring)[0]
                 for element in (generator, polynomial, called_generator, called_polynomial, batch_polynomial, nested_generator):
                     self.assertTrue(self.bridge.call("identity_parent_matches", ring, element))
