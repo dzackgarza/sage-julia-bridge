@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -31,6 +32,27 @@ class JuliaBridgeTest(unittest.TestCase):
     def test_context_manager(self) -> None:
         with Julia() as bridge:
             self.assertEqual(bridge.eval("1 + 1"), "2")
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux process identity check uses pidfds")
+    def test_quit_reaps_supervisor_after_delayed_cleanup(self) -> None:
+        self.assertEqual(self.bridge.eval("1 + 1"), "2")
+        proc = self.bridge._proc
+        assert proc is not None
+        fd = os.pidfd_open(proc.pid)
+        try:
+            signal.pidfd_send_signal(fd, signal.SIGSTOP)
+            resume = threading.Timer(5.5, signal.pidfd_send_signal, args=(fd, signal.SIGCONT))
+            resume.start()
+            try:
+                self.bridge.quit()
+                self.assertIsNotNone(proc.poll())
+                self.assertIsNone(self.bridge._proc)
+            finally:
+                resume.join()
+                proc.wait(timeout=20)
+        finally:
+            os.close(fd)
+        self.assertEqual(self.bridge.eval("1 + 1"), "2")
 
     def test_eval_and_scalar_coercion(self) -> None:
         self.assertEqual(self.bridge.eval("1 + 1"), "2")
