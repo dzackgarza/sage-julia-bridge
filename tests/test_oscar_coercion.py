@@ -174,7 +174,7 @@ identity_parent_matches(R, f) = parent(f) === R
                 self.assertFalse(self.bridge.call("is_unit", inclusion(generator)))
                 computed = self.bridge.batch(
                     [{"op": "call", "function": "+", "args": [generator, polynomial]}],
-                    retain=True,
+                    result="retained",
                 )
                 self.assertTrue(self.bridge.call("identity_parent_matches", ring, computed))
                 self.assertFalse(self.bridge.call("identity_parent_matches", other_ring, computed))

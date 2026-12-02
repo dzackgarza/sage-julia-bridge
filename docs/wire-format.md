@@ -37,7 +37,7 @@ Foreign objects support:
 - recursive native, foreign, and heterogeneous arguments and results.
 
 `resolve(path)` retains the exact global value without source evaluation or native conversion.
-`batch` executes a structured operation graph in one request and preserves intermediate identities. With `retain=True`, the final value is also returned as an exact worker-held handle, rather than being subject to automatic conversion.
+`batch` executes a structured operation graph in one request and preserves intermediate identities. With `result="retained"`, the final value is returned as an exact worker-held handle instead of applying the default `result="automatic"` conversion policy.
 Text evaluation is a separate expert operation.
 
 ## Bridge nodes
@@ -81,7 +81,7 @@ The Sage decoder hard-rejects such a document if received.
 
 MRDI-supported parent objects remain retained by default because copying would erase backend identity.
 Explicit `.sage()` conversion may materialize them.
-Backend calls, object operations, and ordinary structured batches retain polynomial elements, including those returned in vectors or tuples, unless their exact parent reference was introduced by the Sage MRDI encoder. For Sage-originating parents, native value conversion preserves the shared deterministic parent reference on reentry and ordinary native arithmetic remains native. Foreign polynomial parents with identical presentations remain distinct. The explicit `julia.sage(expression)` value operation and `JuliaHandle.sage()` still perform native polynomial conversion. Other supported value-like elements and native matrix conversion retain their existing policy. `resolve` and `batch(..., retain=True)` request exact foreign retention regardless of type.
+Backend calls, object operations, and ordinary structured batches retain polynomial elements, including those returned in vectors or tuples, unless their exact parent reference was introduced by the Sage MRDI encoder. For Sage-originating parents, native value conversion preserves the shared deterministic parent reference on reentry and ordinary native arithmetic remains native. Foreign polynomial parents with identical presentations remain distinct. The explicit `julia.sage(expression)` value operation and `JuliaHandle.sage()` still perform native polynomial conversion. Other supported value-like elements and native matrix conversion retain their existing policy. `resolve` and `batch(..., result="retained")` request exact foreign retention regardless of type.
 
 ### Parent identifications
 

@@ -26,7 +26,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from numbers import Integral, Rational
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, Literal
 
 from pydantic import BaseModel, ConfigDict
 from sage.matrix.constructor import matrix
@@ -601,10 +601,12 @@ class Julia:
         response = self._request(op, payload)
         return self._decode_value(response.structured, response.display)
 
-    def batch(self, steps: list[dict[str, Any]], *, retain: bool = False) -> Any:
-        """Run structured Julia operations, optionally retaining the exact result."""
+    def batch(self, steps: list[dict[str, Any]], *, result: Literal["automatic", "retained"] = "automatic") -> Any:
+        """Run structured Julia operations with automatic or exact retained results."""
 
-        payload = json.dumps({"steps": [self._encode_batch_step(step) for step in steps], "retain": retain})
+        if result not in ("automatic", "retained"):
+            raise ValueError(f"invalid batch result policy: {result!r}")
+        payload = json.dumps({"steps": [self._encode_batch_step(step) for step in steps], "retain": result == "retained"})
         response = self._request("batch", payload)
         return self._decode_value(response.structured, response.display)
 
