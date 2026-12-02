@@ -9,6 +9,7 @@ from sage_julia_bridge import (
     JuliaConversionError,
     JuliaDispatchError,
     JuliaError,
+    JuliaHandle,
     JuliaReleasedObjectError,
     JuliaStaleObjectError,
     JuliaWorkerError,
@@ -240,6 +241,13 @@ using .Issue11BatchRuntime
             self.assertEqual(value, ZZ(29))
             self.assertEqual(first.identity_key(), second.identity_key())
             self.assertTrue(bridge.call("same_object", first, box))
+
+            retained = bridge.batch(
+                [{"op": "call", "function": "box_value", "args": [box]}],
+                result="retained",
+            )
+            self.assertIsInstance(retained, JuliaHandle)
+            self.assertEqual(retained.sage(), ZZ(29))
 
             with self.assertRaises(JuliaError) as raised:
                 bridge.batch([{"op": "call", "function": "explode_structured", "args": [box]}])
