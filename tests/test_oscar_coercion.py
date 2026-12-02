@@ -154,6 +154,16 @@ identity_parent_matches(R, f) = parent(f) === R
                 self.assertTrue(self.bridge.call("identity_parent_matches", local_ring, localized))
                 self.assertTrue(self.bridge.call("is_unit", localized))
                 self.assertFalse(self.bridge.call("is_unit", inclusion(generator)))
+                computed = self.bridge.batch(
+                    [{"op": "call", "function": "+", "args": [generator, polynomial]}],
+                    retain=True,
+                )
+                self.assertTrue(self.bridge.call("identity_parent_matches", ring, computed))
+                self.assertFalse(self.bridge.call("identity_parent_matches", other_ring, computed))
+                native_generator = generator.sage()
+                native_polynomial = polynomial.sage()
+                self.assertEqual(computed.sage(), native_generator + native_polynomial)
+                self.assertTrue(self.bridge.call("identity_parent_matches", ring, generator))
 
     def test_parent_objects_decode(self) -> None:
         from sage.all import GF

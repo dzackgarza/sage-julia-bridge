@@ -562,8 +562,8 @@ class Julia:
         response = self._request("value", code)
         return self._decode_value(response.structured, response.display)
 
-    def resolve(self, path: str) -> Any:
-        """Resolve a global Julia module/function/object without evaluating source."""
+    def resolve(self, path: str) -> JuliaHandle:
+        """Retain a global Julia value without evaluating source or copying it."""
 
         if not all(_JULIA_IDENTIFIER.fullmatch(part) for part in path.split(".")):
             raise ValueError(f"invalid Julia object path: {path!r}")
@@ -601,10 +601,10 @@ class Julia:
         response = self._request(op, payload)
         return self._decode_value(response.structured, response.display)
 
-    def batch(self, steps: list[dict[str, Any]]) -> Any:
-        """Run structured Julia operations in one subprocess request."""
+    def batch(self, steps: list[dict[str, Any]], *, retain: bool = False) -> Any:
+        """Run structured Julia operations, optionally retaining the exact result."""
 
-        payload = json.dumps({"steps": [self._encode_batch_step(step) for step in steps]})
+        payload = json.dumps({"steps": [self._encode_batch_step(step) for step in steps], "retain": retain})
         response = self._request("batch", payload)
         return self._decode_value(response.structured, response.display)
 

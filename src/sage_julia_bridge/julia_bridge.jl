@@ -58,14 +58,6 @@ end
 
 json_string(s::AbstractString) = "\"" * json_escape(s) * "\""
 
-# Canonical exact conversions for Nemo values (issue #1, M1). ZZ is initial in
-# commutative rings and QQ is its prime field, so these four parents admit a
-# unique identification with their Base models; the conversion is lossless and
-# the existing Integer/Rational/AbstractMatrix branches handle the rest.
-# Resolved at encode time because the worker starts before Oscar is loaded;
-# Nemo symbols must not be referenced at parse time. Nemo is recovered from
-# the value's own type so qualified loads (`import Oscar`) work without a
-# Main.Nemo binding.
 function nemo_to_base(x)
     Nemo = parentmodule(typeof(x))
     nameof(Nemo) === :Nemo || return nothing
@@ -118,8 +110,6 @@ function encode_supported(x)
     return nothing
 end
 
-# Opaque references to worker-held values the structured codec does not
-# cover. Keyed by a monotone id; entries live until the client releases them.
 const HANDLES = Dict{Int,Any}()
 const HANDLE_IDS = IdDict{Any,Int}()
 const HANDLE_REFS = Dict{Int,Int}()
@@ -138,8 +128,6 @@ function register_handle(x)
     return id
 end
 
-# The mrdi type whitelist from docs/wire-format.md. A serialized value whose
-# document mentions any type outside this set is routed to a handle instead.
 const MRDI_WHITELIST = Set([
     "ZZRing", "QQField", "ZZRingElem", "QQFieldElem",
     "Nemo.zzModRing", "Nemo.ZZModRing", "zzModRingElem", "ZZModRingElem",
@@ -187,10 +175,6 @@ function assert_mrdi_whitelisted(doc)
     return nothing
 end
 
-# Serialize via Oscar and emit an mrdi node when the whole document stays
-# inside the pinned subset; nothing means the value takes the handle tier
-# (either Oscar is absent, Oscar cannot serialize it, or a type falls
-# outside the whitelist).
 function mrdi_root_name(doc)
     root = doc["_type"]
     root isa AbstractString && return root
@@ -216,8 +200,6 @@ function try_mrdi(x; retain_identity::Bool)
     return "{\"type\":\"mrdi\",\"data\":" * raw * "}"
 end
 
-# wrap=true: uncovered values become handles (sage()/call() results).
-# wrap=false: uncovered values report unsupported (explicit materialization).
 function encode_value(x, wrap::Bool)
     converted = nemo_to_base(x)
     converted === nothing || return encode_value(converted, wrap)
@@ -255,6 +237,10 @@ function encode_value(x, wrap::Bool)
     if !wrap
         return "{\"type\":\"unsupported\",\"julia_type\":" * json_string(string(typeof(x))) * "}"
     end
+    return encode_handle(x)
+end
+
+function encode_handle(x)
     id = register_handle(x)
     return (
         "{\"type\":\"handle\",\"id\":" * string(id) *
@@ -324,8 +310,6 @@ function decode_batch_value(node::AbstractDict, bindings::Dict{String,Any})
     return decode_value(node)
 end
 
-# Values are never interpolated into source: a function path is resolved as a
-# chain of symbol lookups, which cannot execute code.
 function resolve_path(path::AbstractString, root::Module=Main)
     parts = split(path, '.')
     all(!isempty, parts) || error("invalid function path: ", path)
@@ -349,8 +333,6 @@ function display_text(value)
     end
 end
 
-# The protocol runs over this process's stdout, so anything user code prints
-# must be captured or it corrupts the framing.
 function capture(f)
     stdout_pipe = Pipe()
     stderr_pipe = Pipe()
@@ -481,7 +463,6 @@ function hello_payload()
     ))
 end
 
-# Returns (display, structured, stdout, stderr) for the ok reply.
 function handle_request(op::String, payload::String)
     if op == "hello"
         payload = hello_payload()
@@ -494,15 +475,11 @@ function handle_request(op::String, payload::String)
         return (display_text(value), encode_value(value, true), stdout_text, stderr_text)
     elseif op == "resolve"
         value, stdout_text, stderr_text = capture(() -> resolve_path(payload))
-        return (display_text(value), encode_value(value, true), stdout_text, stderr_text)
+        return (display_text(value), encode_handle(value), stdout_text, stderr_text)
     elseif op == "set"
         request = JSON.parse(payload)
         name = Symbol(request["name"]::String)
         value = decode_value(request["value"])
-        # One eval creating binding and assignment together: a two-step
-        # declare-then-setglobal! fails because the new binding is not
-        # visible in this function's world age. QuoteNode keeps the value
-        # verbatim data; it is never parsed or evaluated as code.
         Core.eval(Main, Expr(:(=), name, QuoteNode(value)))
         return ("", NOTHING_NODE, "", "")
     elseif op == "call" || op == "backend_call"
@@ -523,7 +500,8 @@ function handle_request(op::String, payload::String)
     elseif op == "batch"
         request = JSON.parse(payload)
         value, stdout_text, stderr_text = capture(() -> execute_batch(request["steps"]))
-        return (display_text(value), encode_value(value, true), stdout_text, stderr_text)
+        structured = get(request, "retain", false) ? encode_handle(value) : encode_value(value, true)
+        return (display_text(value), structured, stdout_text, stderr_text)
     elseif op == "object"
         request = JSON.parse(payload)
         object_op = request["op"]::String
@@ -603,9 +581,6 @@ for line in eachline(stdin)
     end
 
     try
-        # invokelatest: the loop body runs in the world age of script load,
-        # so methods and global bindings introduced by evaluated code (e.g.
-        # `using Oscar`) are invisible to direct calls from here.
         display, structured, stdout_text, stderr_text = Base.invokelatest(handle_request, op, payload)
         reply([
             "ok",

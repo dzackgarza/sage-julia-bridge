@@ -36,8 +36,8 @@ Foreign objects support:
 
 - recursive native, foreign, and heterogeneous arguments and results.
 
-`resolve(path)` performs symbol lookup without source evaluation.
-`batch` executes a structured operation graph in one request and preserves intermediate identities.
+`resolve(path)` retains the exact global value without source evaluation or native conversion.
+`batch` executes a structured operation graph in one request and preserves intermediate identities. With `retain=True`, the final value is also returned as an exact worker-held handle, rather than being subject to automatic conversion.
 Text evaluation is a separate expert operation.
 
 ## Bridge nodes
@@ -81,7 +81,7 @@ The Sage decoder hard-rejects such a document if received.
 
 MRDI-supported parent objects remain retained by default because copying would erase backend identity.
 Explicit `.sage()` conversion may materialize them.
-Value-like supported elements continue to convert automatically.
+Value-like supported elements continue to convert automatically through ordinary value-return operations. For identity-sensitive backend use, obtain a handle with `resolve` or `batch(..., retain=True)` before converting the value. A copied native element cannot identify its original backend parent when multiple distinct backend parents share a presentation.
 
 ### Parent identifications
 

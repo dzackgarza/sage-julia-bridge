@@ -11,6 +11,7 @@ Structured batches compose several backend operations in one subprocess request.
 Native conversion is separate from foreign-object use.
 Value-like integers, rationals, finite-field elements, polynomials, vectors, and matrices convert automatically when the pinned MRDI conversion supports them.
 Identity-bearing parents and maps remain retained by default.
+Use `resolve(path)` or `batch(steps, retain=True)` to retain exact backend values, including polynomial elements whose original parent identity matters for subsequent Oscar operations.
 Call `.sage()` for explicit conversion; typed refusal leaves the foreign object usable.
 Conversion registries extend both directions without changing the object runtime.
 
