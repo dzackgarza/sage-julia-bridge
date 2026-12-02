@@ -130,6 +130,10 @@ end
         )
 
     def test_retained_polynomials_preserve_distinct_oscar_parents(self) -> None:
+        from sage.all import PolynomialRing
+
+        native_ring = PolynomialRing(QQ, ["x", "y"], order="degrevlex")
+        self.bridge.set("identity_native_R", native_ring)
         self.bridge.eval("""
 identity_R1, (identity_x1, identity_y1) = polynomial_ring(QQ, [:x, :y]; cached=false)
 identity_R2, (identity_x2, identity_y2) = polynomial_ring(QQ, [:x, :y]; cached=false)
@@ -137,9 +141,16 @@ identity_f1 = identity_x1 + identity_y1
 identity_f2 = identity_x2 + identity_y2
 identity_parent_matches(R, f) = parent(f) === R
 """)
+        native_backend_ring = self.bridge.resolve("identity_native_R")
+        native_result = self.bridge.call("+", *native_ring.gens())
+        self.assertIs(native_result.parent(), native_ring)
+        self.assertEqual(native_result, sum(native_ring.gens()))
+        self.assertTrue(self.bridge.call("identity_parent_matches", native_backend_ring, native_result))
         first_ring = self.bridge.resolve("identity_R1")
         second_ring = self.bridge.resolve("identity_R2")
         self.assertFalse(first_ring.backend_identical(second_ring))
+        self.assertFalse(native_backend_ring.backend_identical(first_ring))
+        self.assertFalse(native_backend_ring.backend_identical(second_ring))
         for index, ring, other_ring in ((1, first_ring, second_ring), (2, second_ring, first_ring)):
             with self.subTest(index=index):
                 generator = self.bridge.resolve(f"identity_x{index}")
@@ -153,6 +164,7 @@ identity_parent_matches(R, f) = parent(f) === R
                 for element in (generator, polynomial, called_generator, called_polynomial, batch_polynomial, nested_generator):
                     self.assertTrue(self.bridge.call("identity_parent_matches", ring, element))
                     self.assertFalse(self.bridge.call("identity_parent_matches", other_ring, element))
+                    self.assertFalse(self.bridge.call("identity_parent_matches", native_backend_ring, element))
                 prime = self.bridge.call("ideal", ring, [called_generator])
                 units = self.bridge.call("complement_of_prime_ideal", prime, check=False)
                 local_ring, inclusion = self.bridge.call("localization", ring, units)

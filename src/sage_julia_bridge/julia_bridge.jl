@@ -140,6 +140,7 @@ const MRDI_RETAINED_ROOTS = Set([
     "ZZRing", "QQField", "Nemo.zzModRing", "Nemo.ZZModRing",
     "FiniteField", "PolyRing", "MPolyRing", "MatSpace",
 ])
+const MRDI_IMPORTED_REFS = Set{String}()
 
 function walk_type_names!(names::Vector{String}, node, in_type::Bool)
     if node isa AbstractDict
@@ -197,7 +198,9 @@ function try_mrdi(x; retain_identity::Bool, retain_polynomials::Bool)
     names = walk_type_names!(String[], doc, false)
     issubset(Set(names), MRDI_WHITELIST) || return nothing
     retain_identity && mrdi_root_name(doc) in MRDI_RETAINED_ROOTS && return nothing
-    retain_polynomials && mrdi_root_name(doc) in ("PolyRingElem", "MPolyRingElem") && return nothing
+    if retain_polynomials && mrdi_root_name(doc) in ("PolyRingElem", "MPolyRingElem")
+        get(doc["_type"], "params", nothing) in MRDI_IMPORTED_REFS || return nothing
+    end
     return "{\"type\":\"mrdi\",\"data\":" * raw * "}"
 end
 
@@ -287,7 +290,10 @@ function decode_value(node::AbstractDict)
             error("mrdi payload requires Oscar; run eval(\"using Oscar\") first")
         doc = node["data"]
         assert_mrdi_whitelisted(doc)
-        return Main.Oscar.load(IOBuffer(JSON.json(doc)))
+        value = Main.Oscar.load(IOBuffer(JSON.json(doc)))
+        union!(MRDI_IMPORTED_REFS, keys(get(doc, "_refs", Dict())))
+        haskey(doc, "id") && push!(MRDI_IMPORTED_REFS, doc["id"])
+        return value
     end
     error("unknown bridge value type: ", kind)
 end
