@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from typing import assert_type
 
 from sage.all import QQ, ZZ
 
@@ -246,6 +247,7 @@ using .Issue11BatchRuntime
                 [{"op": "call", "function": "box_value", "args": [box]}],
                 result="retained",
             )
+            assert_type(retained, JuliaHandle)
             self.assertIsInstance(retained, JuliaHandle)
             self.assertEqual(retained.sage(), ZZ(29))
 
