@@ -405,8 +405,7 @@ class Julia:
             self._owner_lock = None
         if proc is not None:
             proc.wait()
-            for stream_name in ("stdin", "stdout", "stderr"):
-                stream = getattr(proc, stream_name)
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
                 if stream is not None:
                     self._close_worker_stream(stream)
         self._proc = None
