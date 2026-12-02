@@ -144,13 +144,19 @@ identity_parent_matches(R, f) = parent(f) === R
             with self.subTest(index=index):
                 generator = self.bridge.resolve(f"identity_x{index}")
                 polynomial = self.bridge.resolve(f"identity_f{index}")
-                for element in (generator, polynomial):
+                called_generator = self.bridge.call("gen", ring, 1)
+                called_polynomial = self.bridge.call("+", generator, polynomial)
+                batch_polynomial = self.bridge.batch(
+                    [{"op": "call", "function": "+", "args": [generator, polynomial]}]
+                )
+                nested_generator = self.bridge.call("gens", ring)[0]
+                for element in (generator, polynomial, called_generator, called_polynomial, batch_polynomial, nested_generator):
                     self.assertTrue(self.bridge.call("identity_parent_matches", ring, element))
                     self.assertFalse(self.bridge.call("identity_parent_matches", other_ring, element))
-                prime = self.bridge.call("ideal", ring, [generator])
+                prime = self.bridge.call("ideal", ring, [called_generator])
                 units = self.bridge.call("complement_of_prime_ideal", prime, check=False)
                 local_ring, inclusion = self.bridge.call("localization", ring, units)
-                localized = inclusion(polynomial)
+                localized = inclusion(called_polynomial)
                 self.assertTrue(self.bridge.call("identity_parent_matches", local_ring, localized))
                 self.assertTrue(self.bridge.call("is_unit", localized))
                 self.assertFalse(self.bridge.call("is_unit", inclusion(generator)))
@@ -163,6 +169,7 @@ identity_parent_matches(R, f) = parent(f) === R
                 native_generator = generator.sage()
                 native_polynomial = polynomial.sage()
                 self.assertEqual(computed.sage(), native_generator + native_polynomial)
+                self.assertEqual(called_polynomial.sage(), native_generator + native_polynomial)
                 self.assertTrue(self.bridge.call("identity_parent_matches", ring, generator))
 
     def test_parent_objects_decode(self) -> None:

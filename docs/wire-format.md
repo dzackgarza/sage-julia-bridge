@@ -81,7 +81,7 @@ The Sage decoder hard-rejects such a document if received.
 
 MRDI-supported parent objects remain retained by default because copying would erase backend identity.
 Explicit `.sage()` conversion may materialize them.
-Value-like supported elements continue to convert automatically through ordinary value-return operations. For identity-sensitive backend use, obtain a handle with `resolve` or `batch(..., retain=True)` before converting the value. A copied native element cannot identify its original backend parent when multiple distinct backend parents share a presentation.
+Backend calls, object operations, and ordinary structured batches retain polynomial elements, including those returned in vectors or tuples, rather than collapsing different backend parents to one native Sage parent. The explicit `julia.sage(expression)` value operation and `JuliaHandle.sage()` still perform native polynomial conversion. Other supported value-like elements and native matrix conversion retain their existing policy. `resolve` and `batch(..., retain=True)` request exact foreign retention regardless of type. A copied native element cannot identify its original backend parent when multiple distinct backend parents share a presentation.
 
 ### Parent identifications
 

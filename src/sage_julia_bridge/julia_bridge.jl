@@ -184,7 +184,7 @@ function mrdi_root_name(doc)
     return name isa AbstractString ? name : nothing
 end
 
-function try_mrdi(x; retain_identity::Bool)
+function try_mrdi(x; retain_identity::Bool, retain_polynomials::Bool)
     isdefined(Main, :Oscar) || return nothing
     io = IOBuffer()
     try
@@ -197,12 +197,13 @@ function try_mrdi(x; retain_identity::Bool)
     names = walk_type_names!(String[], doc, false)
     issubset(Set(names), MRDI_WHITELIST) || return nothing
     retain_identity && mrdi_root_name(doc) in MRDI_RETAINED_ROOTS && return nothing
+    retain_polynomials && mrdi_root_name(doc) in ("PolyRingElem", "MPolyRingElem") && return nothing
     return "{\"type\":\"mrdi\",\"data\":" * raw * "}"
 end
 
-function encode_value(x, wrap::Bool)
+function encode_value(x, wrap::Bool; retain_polynomials::Bool=wrap)
     converted = nemo_to_base(x)
-    converted === nothing || return encode_value(converted, wrap)
+    converted === nothing || return encode_value(converted, wrap; retain_polynomials)
     if x === nothing
         return "{\"type\":\"nothing\"}"
     elseif x isa Bool
@@ -217,13 +218,13 @@ function encode_value(x, wrap::Bool)
             ",\"den\":" * json_string(string(denominator(x))) * "}"
         )
     elseif x isa Tuple
-        values = String[encode_value(item, wrap) for item in x]
+        values = String[encode_value(item, wrap; retain_polynomials) for item in x]
         return "{\"type\":\"vector\",\"data\":[" * join(values, ",") * "]}"
     elseif x isa AbstractVector
-        values = String[encode_value(item, wrap) for item in x]
+        values = String[encode_value(item, wrap; retain_polynomials) for item in x]
         return "{\"type\":\"vector\",\"data\":[" * join(values, ",") * "]}"
     elseif x isa AbstractMatrix
-        values = String[encode_value(x[i, j], wrap) for i in axes(x, 1) for j in axes(x, 2)]
+        values = String[encode_value(x[i, j], wrap; retain_polynomials=false) for i in axes(x, 1) for j in axes(x, 2)]
         return (
             "{\"type\":\"matrix\",\"nrows\":" * string(size(x, 1)) *
             ",\"ncols\":" * string(size(x, 2)) *
@@ -232,7 +233,7 @@ function encode_value(x, wrap::Bool)
     end
     encoded = encode_supported(x)
     encoded === nothing || return encoded
-    encoded = try_mrdi(x; retain_identity=wrap)
+    encoded = try_mrdi(x; retain_identity=wrap, retain_polynomials)
     encoded === nothing || return encoded
     if !wrap
         return "{\"type\":\"unsupported\",\"julia_type\":" * json_string(string(typeof(x))) * "}"
@@ -472,7 +473,7 @@ function handle_request(op::String, payload::String)
         return (display_text(value), NOTHING_NODE, stdout_text, stderr_text)
     elseif op == "value"
         value, stdout_text, stderr_text = bridge_evaluate(payload)
-        return (display_text(value), encode_value(value, true), stdout_text, stderr_text)
+        return (display_text(value), encode_value(value, true; retain_polynomials=false), stdout_text, stderr_text)
     elseif op == "resolve"
         value, stdout_text, stderr_text = capture(() -> resolve_path(payload))
         return (display_text(value), encode_handle(value), stdout_text, stderr_text)
