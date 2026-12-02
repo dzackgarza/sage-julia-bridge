@@ -21,18 +21,19 @@ import tempfile
 import threading
 import uuid
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from numbers import Integral, Rational
 from pathlib import Path
-from typing import Any, BinaryIO, Literal
+from typing import Any, BinaryIO, Literal, Required, TypedDict, overload
 
 from pydantic import BaseModel, ConfigDict
 from sage.matrix.constructor import matrix
 from sage.rings.integer_ring import ZZ
 from sage.rings.rational_field import QQ
-from sage.structure.element import Matrix, Vector
+from sage.structure.element import Element, Matrix, Vector
+from sage.structure.parent import Parent
 
 from sage_julia_bridge.conversion import ConversionRegistry
 from sage_julia_bridge.errors import (
@@ -47,7 +48,22 @@ from sage_julia_bridge.errors import (
 from sage_julia_bridge.mrdi import decode_mrdi, encode_mrdi
 
 type StructuredValue = dict[str, Any]
-type JuliaValue = Any
+type JuliaValue = bool | str | Element | Parent | JuliaHandle | list[JuliaValue] | tuple[JuliaValue, ...] | None
+
+
+class JuliaBatchStep(TypedDict, total=False):
+    """Structured operation with inputs accepted by the conversion registry."""
+
+    op: Required[str]
+    bind: str
+    name: str
+    function: object
+    args: Sequence[object]
+    kwargs: Mapping[str, object]
+    object: object
+    other: object
+    value: object
+    index: object
 
 _JULIA_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_!]*")
 BRIDGE_PROTOCOL_VERSION = 1
@@ -494,7 +510,7 @@ class Julia:
             }
         return self._encode_value(value)
 
-    def _encode_batch_step(self, step: dict[str, Any]) -> dict[str, Any]:
+    def _encode_batch_step(self, step: JuliaBatchStep) -> dict[str, Any]:
         encoded = {key: value for key, value in step.items() if key not in {"args", "kwargs", "value", "function", "index", "object", "other"}}
         op = step["op"]
         if "function" in step:
@@ -603,7 +619,13 @@ class Julia:
         response = self._request(op, payload)
         return self._decode_value(response.structured, response.display)
 
-    def batch(self, steps: list[dict[str, JuliaValue]], *, result: Literal["automatic", "retained"] = "automatic") -> JuliaValue:
+    @overload
+    def batch(self, steps: Sequence[JuliaBatchStep], *, result: Literal["retained"]) -> JuliaHandle: ...
+
+    @overload
+    def batch(self, steps: Sequence[JuliaBatchStep], *, result: Literal["automatic"] = "automatic") -> JuliaValue: ...
+
+    def batch(self, steps: Sequence[JuliaBatchStep], *, result: Literal["automatic", "retained"] = "automatic") -> object:
         """Run structured Julia operations with automatic or exact retained results."""
 
         if result not in ("automatic", "retained"):
