@@ -65,6 +65,7 @@ class JuliaBatchStep(TypedDict, total=False):
     value: object
     index: object
 
+
 _JULIA_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_!]*")
 BRIDGE_PROTOCOL_VERSION = 1
 
