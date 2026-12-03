@@ -49,6 +49,7 @@ from sage_julia_bridge.mrdi import decode_mrdi, encode_mrdi
 
 type StructuredValue = dict[str, Any]
 type JuliaValue = bool | str | Element | Parent | JuliaHandle | list[JuliaValue] | tuple[JuliaValue, ...] | None
+type JuliaBatchInput = object
 
 
 class JuliaBatchStep(TypedDict, total=False):
@@ -57,13 +58,13 @@ class JuliaBatchStep(TypedDict, total=False):
     op: Required[str]
     bind: str
     name: str
-    function: object
-    args: Sequence[object]
-    kwargs: Mapping[str, object]
-    object: object
-    other: object
-    value: object
-    index: object
+    function: JuliaBatchInput
+    args: Sequence[JuliaBatchInput]
+    kwargs: Mapping[str, JuliaBatchInput]
+    object: JuliaBatchInput
+    other: JuliaBatchInput
+    value: JuliaBatchInput
+    index: JuliaBatchInput
 
 
 _JULIA_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_!]*")
