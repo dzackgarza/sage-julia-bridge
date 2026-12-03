@@ -9,8 +9,9 @@ Nested results preserve repeated references.
 Structured batches compose several backend operations in one subprocess request.
 
 Native conversion is separate from foreign-object use.
-Value-like integers, rationals, finite-field elements, polynomials, vectors, and matrices convert automatically when the pinned MRDI conversion supports them.
-Identity-bearing parents and maps remain retained by default.
+Value-like integers, rationals, finite-field elements, vectors, and matrices convert automatically when the pinned MRDI conversion supports them.
+Identity-bearing parents and maps remain retained by default. Polynomial elements returned by backend calls and object operations are retained unless their exact parent reference originated in Sage: native Sage arithmetic remains native, while distinct foreign parents remain distinct.
+Use `resolve(path)` or `batch(steps, result="retained")` to retain exact backend values independently of the automatic conversion policy. `julia.sage(expression)` explicitly requests native value conversion.
 Call `.sage()` for explicit conversion; typed refusal leaves the foreign object usable.
 Conversion registries extend both directions without changing the object runtime.
 

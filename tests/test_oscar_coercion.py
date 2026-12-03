@@ -23,8 +23,6 @@ class OscarCoercionTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        # Oscar is a hard dependency (provisioned by `just setup`); its
-        # absence must fail the suite loudly, not skip it.
         cls.bridge = Julia()
         cls.bridge.eval("using Oscar")
 
@@ -72,23 +70,17 @@ class OscarCoercionTest(unittest.TestCase):
         self.assertEqual(result, [QQ(1) / QQ(2), QQ(3) / QQ(4)])
 
     def test_handle_roundtrip_through_oscar(self) -> None:
-        # A free module is codec-uncovered (Oscar cannot serialize it) ->
-        # handle; using it as a call argument closes the loop.
         module = self.bridge.sage("free_module(QQ, 2)")
         self.assertIsInstance(module, JuliaHandle)
         self.assertEqual(self.bridge.call("rank", module), ZZ(2))
 
     def test_ring_as_call_argument(self) -> None:
-        # Parents are structured values: Sage ZZ crosses as a ZZRing doc.
         m = matrix(ZZ, [[1, 2], [3, 4]])
         result = self.bridge.call("matrix", ZZ, m)
         self.assertEqual(result, m)
         self.assertIs(result.base_ring(), ZZ)
 
     def test_toplevel_parent_shares_identity_with_elements(self) -> None:
-        # A parent sent as a top-level value must be THE parent of elements
-        # sent in later payloads (PR #4 review): the top-level doc carries
-        # the same deterministic UUID that element payloads use in _refs.
         from sage.all import PolynomialRing
 
         R = PolynomialRing(QQ, "s")
@@ -97,9 +89,6 @@ class OscarCoercionTest(unittest.TestCase):
         self.assertEqual(self.bridge.eval("parent(pelem) === Rring"), "true")
 
     def test_localization_map_requires_exact_oscar_source_parent(self) -> None:
-        # The bridge preserves parent identity for Sage-originating parents,
-        # but it must not guess that an independently constructed Oscar ring
-        # is "the same" source parent for a retained Oscar map.
         from sage.all import PolynomialRing
 
         R = PolynomialRing(QQ, ["x", "y"], order="degrevlex")
@@ -140,6 +129,59 @@ end
             )
         )
 
+    def test_retained_polynomials_preserve_distinct_oscar_parents(self) -> None:
+        from sage.all import PolynomialRing
+
+        native_ring = PolynomialRing(QQ, ["x", "y"], order="degrevlex")
+        self.bridge.set("identity_native_R", native_ring)
+        self.bridge.eval("""
+identity_R1, (identity_x1, identity_y1) = polynomial_ring(QQ, [:x, :y]; cached=false)
+identity_R2, (identity_x2, identity_y2) = polynomial_ring(QQ, [:x, :y]; cached=false)
+identity_f1 = identity_x1 + identity_y1
+identity_f2 = identity_x2 + identity_y2
+identity_parent_matches(R, f) = parent(f) === R
+""")
+        native_backend_ring = self.bridge.resolve("identity_native_R")
+        native_result = self.bridge.call("+", *native_ring.gens())
+        self.assertIs(native_result.parent(), native_ring)
+        self.assertEqual(native_result, sum(native_ring.gens()))
+        self.assertTrue(self.bridge.call("identity_parent_matches", native_backend_ring, native_result))
+        first_ring = self.bridge.resolve("identity_R1")
+        second_ring = self.bridge.resolve("identity_R2")
+        self.assertFalse(first_ring.backend_identical(second_ring))
+        self.assertFalse(native_backend_ring.backend_identical(first_ring))
+        self.assertFalse(native_backend_ring.backend_identical(second_ring))
+        for index, ring, other_ring in ((1, first_ring, second_ring), (2, second_ring, first_ring)):
+            with self.subTest(index=index):
+                generator = self.bridge.resolve(f"identity_x{index}")
+                polynomial = self.bridge.resolve(f"identity_f{index}")
+                called_generator = self.bridge.call("gen", ring, 1)
+                called_polynomial = self.bridge.call("+", generator, polynomial)
+                batch_polynomial = self.bridge.batch([{"op": "call", "function": "+", "args": [generator, polynomial]}])
+                nested_generator = self.bridge.call("gens", ring)[0]
+                for element in (generator, polynomial, called_generator, called_polynomial, batch_polynomial, nested_generator):
+                    self.assertTrue(self.bridge.call("identity_parent_matches", ring, element))
+                    self.assertFalse(self.bridge.call("identity_parent_matches", other_ring, element))
+                    self.assertFalse(self.bridge.call("identity_parent_matches", native_backend_ring, element))
+                prime = self.bridge.call("ideal", ring, [called_generator])
+                units = self.bridge.call("complement_of_prime_ideal", prime, check=False)
+                local_ring, inclusion = self.bridge.call("localization", ring, units)
+                localized = inclusion(called_polynomial)
+                self.assertTrue(self.bridge.call("identity_parent_matches", local_ring, localized))
+                self.assertTrue(self.bridge.call("is_unit", localized))
+                self.assertFalse(self.bridge.call("is_unit", inclusion(generator)))
+                computed = self.bridge.batch(
+                    [{"op": "call", "function": "+", "args": [generator, polynomial]}],
+                    result="retained",
+                )
+                self.assertTrue(self.bridge.call("identity_parent_matches", ring, computed))
+                self.assertFalse(self.bridge.call("identity_parent_matches", other_ring, computed))
+                native_generator = generator.sage()
+                native_polynomial = polynomial.sage()
+                self.assertEqual(computed.sage(), native_generator + native_polynomial)
+                self.assertEqual(called_polynomial.sage(), native_generator + native_polynomial)
+                self.assertTrue(self.bridge.call("identity_parent_matches", ring, generator))
+
     def test_parent_objects_decode(self) -> None:
         from sage.all import GF
 
@@ -152,8 +194,6 @@ end
         self.assertIs(finite_field.sage(), GF(7))
 
     def test_qualified_import_oscar(self) -> None:
-        # `import Oscar` binds only Main.Oscar — Nemo must be resolved from
-        # the value's type, not from a Main binding (PR #2 review).
         with Julia() as bridge:
             bridge.eval("import Oscar")
             result = bridge.sage("Oscar.det(Oscar.matrix(Oscar.ZZ,[2 1;1 2]))")

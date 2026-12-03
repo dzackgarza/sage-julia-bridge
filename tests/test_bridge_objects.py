@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from typing import assert_type
 
 from sage.all import QQ, ZZ
 
@@ -9,6 +10,7 @@ from sage_julia_bridge import (
     JuliaConversionError,
     JuliaDispatchError,
     JuliaError,
+    JuliaHandle,
     JuliaReleasedObjectError,
     JuliaStaleObjectError,
     JuliaWorkerError,
@@ -227,7 +229,7 @@ using .Issue11BatchRuntime
             )
             box = bridge.sage("Box(29)")
             bridge.operations.clear()
-            first, second, value = bridge.batch(
+            values = bridge.batch(
                 [
                     {"op": "call", "bind": "first", "function": "identity", "args": [box]},
                     {"op": "call", "bind": "second", "function": "identity", "args": [batch_ref("first")]},
@@ -235,11 +237,23 @@ using .Issue11BatchRuntime
                     {"op": "result", "value": [batch_ref("first"), batch_ref("second"), batch_ref("value")]},
                 ]
             )
+            assert isinstance(values, list)
+            first, second, value = values
+            assert isinstance(first, JuliaHandle)
+            assert isinstance(second, JuliaHandle)
 
             self.assertEqual(bridge.operations, ["batch"])
             self.assertEqual(value, ZZ(29))
             self.assertEqual(first.identity_key(), second.identity_key())
             self.assertTrue(bridge.call("same_object", first, box))
+
+            retained = bridge.batch(
+                [{"op": "call", "function": "box_value", "args": [box]}],
+                result="retained",
+            )
+            assert_type(retained, JuliaHandle)
+            self.assertIsInstance(retained, JuliaHandle)
+            self.assertEqual(retained.sage(), ZZ(29))
 
             with self.assertRaises(JuliaError) as raised:
                 bridge.batch([{"op": "call", "function": "explode_structured", "args": [box]}])

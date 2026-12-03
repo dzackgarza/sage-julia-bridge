@@ -21,18 +21,19 @@ import tempfile
 import threading
 import uuid
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from numbers import Integral, Rational
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, Literal, Required, TypedDict, overload
 
 from pydantic import BaseModel, ConfigDict
 from sage.matrix.constructor import matrix
 from sage.rings.integer_ring import ZZ
 from sage.rings.rational_field import QQ
-from sage.structure.element import Matrix, Vector
+from sage.structure.element import Element, Matrix, Vector
+from sage.structure.parent import Parent
 
 from sage_julia_bridge.conversion import ConversionRegistry
 from sage_julia_bridge.errors import (
@@ -47,6 +48,24 @@ from sage_julia_bridge.errors import (
 from sage_julia_bridge.mrdi import decode_mrdi, encode_mrdi
 
 type StructuredValue = dict[str, Any]
+type JuliaValue = bool | str | Element | Parent | JuliaHandle | list[JuliaValue] | tuple[JuliaValue, ...] | None
+type JuliaBatchInput = object
+
+
+class JuliaBatchStep(TypedDict, total=False):
+    """Structured operation with inputs accepted by the conversion registry."""
+
+    op: Required[str]
+    bind: str
+    name: str
+    function: JuliaBatchInput
+    args: Sequence[JuliaBatchInput]
+    kwargs: Mapping[str, JuliaBatchInput]
+    object: JuliaBatchInput
+    other: JuliaBatchInput
+    value: JuliaBatchInput
+    index: JuliaBatchInput
+
 
 _JULIA_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_!]*")
 BRIDGE_PROTOCOL_VERSION = 1
@@ -403,9 +422,8 @@ class Julia:
             self._owner_lock.close()
             self._owner_lock = None
         if proc is not None:
-            proc.wait(timeout=2)
-            for stream_name in ("stdin", "stdout", "stderr"):
-                stream = getattr(proc, stream_name)
+            proc.wait()
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
                 if stream is not None:
                     self._close_worker_stream(stream)
         self._proc = None
@@ -494,9 +512,13 @@ class Julia:
             }
         return self._encode_value(value)
 
-    def _encode_batch_step(self, step: dict[str, Any]) -> dict[str, Any]:
-        encoded = {key: value for key, value in step.items() if key not in {"args", "kwargs", "value", "function", "index", "object", "other"}}
+    def _encode_batch_step(self, step: JuliaBatchStep) -> dict[str, str | StructuredValue | list[StructuredValue] | dict[str, StructuredValue]]:
         op = step["op"]
+        encoded: dict[str, str | StructuredValue | list[StructuredValue] | dict[str, StructuredValue]] = {"op": op}
+        if "bind" in step:
+            encoded["bind"] = step["bind"]
+        if "name" in step:
+            encoded["name"] = step["name"]
         if "function" in step:
             function = step["function"]
             encoded["function"] = function if isinstance(function, str) else self._encode_batch_value(function)
@@ -562,13 +584,15 @@ class Julia:
         response = self._request("value", code)
         return self._decode_value(response.structured, response.display)
 
-    def resolve(self, path: str) -> Any:
-        """Resolve a global Julia module/function/object without evaluating source."""
+    def resolve(self, path: str) -> JuliaHandle:
+        """Retain a global Julia value without evaluating source or copying it."""
 
         if not all(_JULIA_IDENTIFIER.fullmatch(part) for part in path.split(".")):
             raise ValueError(f"invalid Julia object path: {path!r}")
         response = self._request("resolve", path)
-        return self._decode_value(response.structured, response.display)
+        result = self._decode_value(response.structured, response.display)
+        assert isinstance(result, JuliaHandle)
+        return result
 
     def __call__(self, code: str) -> Any:
         return self.sage(code)
@@ -601,12 +625,25 @@ class Julia:
         response = self._request(op, payload)
         return self._decode_value(response.structured, response.display)
 
-    def batch(self, steps: list[dict[str, Any]]) -> Any:
-        """Run structured Julia operations in one subprocess request."""
+    @overload
+    def batch(self, steps: Sequence[JuliaBatchStep], *, result: Literal["retained"]) -> JuliaHandle: ...
 
-        payload = json.dumps({"steps": [self._encode_batch_step(step) for step in steps]})
+    @overload
+    def batch(self, steps: Sequence[JuliaBatchStep], *, result: Literal["automatic"] = "automatic") -> JuliaValue: ...
+
+    def batch(self, steps: Sequence[JuliaBatchStep], *, result: Literal["automatic", "retained"] = "automatic") -> JuliaValue:
+        """Run structured Julia operations with automatic or exact retained results."""
+
+        if result not in ("automatic", "retained"):
+            raise ValueError(f"invalid batch result policy: {result!r}")
+        payload = json.dumps({"steps": [self._encode_batch_step(step) for step in steps], "retain": result == "retained"})
         response = self._request("batch", payload)
-        return self._decode_value(response.structured, response.display)
+        value: JuliaValue = self._decode_value(response.structured, response.display)
+        if result == "retained" and not isinstance(value, JuliaHandle):
+            raise JuliaProtocolError("retained batch response did not contain a Julia handle")
+        if value is not None and not isinstance(value, (bool, str, Element, Parent, JuliaHandle, list, tuple)):
+            raise JuliaProtocolError("batch response did not contain a supported value")
+        return value
 
     def version(self) -> str:
         return self.eval("VERSION")
