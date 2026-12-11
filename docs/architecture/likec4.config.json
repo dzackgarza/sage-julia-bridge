@@ -1,0 +1,8 @@
+{
+  "$schema": "https://likec4.dev/schemas/config.json",
+  "name": "dzackgarza-sage-julia-bridge",
+  "title": "Sage\u2013Julia bridge architecture",
+  "metadata": {
+    "description": "Current source-derived architecture. Responsibilities, evidence, entrypoints, state, and source coverage are documented in ../../ARCHITECTURE.md."
+  }
+}

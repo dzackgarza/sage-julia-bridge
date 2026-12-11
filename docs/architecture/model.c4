@@ -1,0 +1,90 @@
+specification {
+ element repository
+ element library
+ element application
+ element subsystem
+ element externalProcess
+ tag owned
+ tag external
+ tag build
+ tag test
+}
+model {
+ project = repository "sage-julia-bridge" {
+  #owned
+  description "Sage client, supervised Julia worker, retained-object runtime and explicit mathematical adapters."
+  metadata { sourceRevision "c01bfc8d647ffdb291bfb5d326abc4938c3fd830" }
+  client = library "Python bridge and handles" {
+   #owned
+   description "Public Julia/JuliaHandle APIs, request serialization, session identity and error mapping."
+   metadata { sourcePaths ["src/sage_julia_bridge/interface.py", "src/sage_julia_bridge/__init__.py", "src/sage_julia_bridge/errors.py", "src/sage_julia_bridge/py.typed"] entrypoints ["Julia", "julia", "JuliaHandle", "batch_ref"] state "Session/generation, lock, pending releases and stderr tail" }
+   link https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/interface.py
+  }
+  supervisor = application "Worker supervisor" {
+   #owned
+   description "Own the backend process group until the Python owner releases its POSIX lock."
+   metadata { sourcePaths ["src/sage_julia_bridge/_worker_supervisor.py"] }
+   link https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/_worker_supervisor.py
+  }
+  worker = application "Julia kernel and protocol" {
+   #owned
+   description "Dispatch operations and batches; retain backend objects and return structured values or errors."
+   metadata { sourcePaths ["src/sage_julia_bridge/julia_worker.jl", "src/sage_julia_bridge/julia_bridge.jl"] state "Worker handle/reference tables, MRDI imported references and batch-local bindings" }
+   link https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/julia_bridge.jl
+  }
+  conversion = subsystem "Value conversion and MRDI" {
+   #owned
+   description "Extensible encoders/materializers plus whitelisted MRDI Sage serialization."
+   metadata { sourcePaths ["src/sage_julia_bridge/conversion.py", "src/sage_julia_bridge/mrdi.py"] }
+   link https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/mrdi.py
+  }
+  realization = subsystem "Sage–Oscar realization maps" {
+   #owned
+   description "Parent-compatible Sage morphisms backed by retained Oscar maps and materializers."
+   metadata { sourcePaths ["src/sage_julia_bridge/realization.py"] }
+   link https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/realization.py
+  }
+  localization = subsystem "Prime localization adapters" {
+   #owned
+   description "Sage localization parents/elements/ideals and residue maps backed by Oscar calls."
+   metadata { sourcePaths ["src/sage_julia_bridge/localization.py", "src/sage_julia_bridge/localization_backend.jl"] }
+   link https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/localization.py
+  }
+  tooling = subsystem "Packaging and environment" {
+   #owned #build
+   description "Hatchling distribution, Julia dependency project and shared QC recipes/workflow."
+   metadata { sourcePaths ["pyproject.toml", "uv.lock", "justfile", ".github/", ".envrc", ".gitignore", "src/sage_julia_bridge/julia_env/Project.toml"] }
+   link https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/julia_env/Project.toml
+  }
+  tests = subsystem "Bridge contract tests" {
+   #owned #test
+   description "Transport, object/coercion/codec behavior, process supervision and artifact environment tests."
+   metadata { sourcePaths ["tests/"] }
+   link https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/tests/test_bridge.py
+  }
+ }
+ sage = library "Sage runtime" { #external
+  description "Owns Parent, Element, ring, matrix, field and morphism implementations."
+ }
+ julia = externalProcess "Julia and Oscar" { #external
+  description "Executes the owned Julia kernel and supplies backend objects and algorithms."
+ }
+ project.client -> project.supervisor "Launch Python supervisor with owner-lock FD" { metadata { evidence "interface.py:Julia._ensure_process" } }
+ project.supervisor -> julia "Spawn, monitor and reap process group" { metadata { evidence "_worker_supervisor.py:_supervise" } }
+ julia -> project.worker "Load packaged kernel" { metadata { evidence "julia_worker.jl:Base.include" } }
+ project.client -> project.worker "Send Base64/JSON requests over stdio" { metadata { evidence "interface.py:_request_unlocked; julia_bridge.jl:eachline(stdin)" } }
+ project.client -> project.conversion "Encode values and materialize results" { metadata { evidence "interface.py:_encode_value/_decode_value" } }
+ project.conversion -> sage "Construct typed Sage parents and values" { metadata { evidence "mrdi.py:_decode_parent/_element_from_data" } }
+ project.realization -> project.client "Invoke retained backend map" { metadata { evidence "realization.py:SageOscarRealizationMap._call_" } }
+ project.localization -> project.realization "Build Sage realization morphisms" { metadata { evidence "localization.py:PrimeLocalizationMap" } }
+ project.localization -> project.client "Call Oscar localization, quotient and residue operations" { metadata { evidence "localization.py:prime_localization/_oscar_residue_realization" } }
+ project.worker -> project.localization "Include localization backend adapter" { metadata { evidence "julia_bridge.jl:backend adapter inclusion loop" } }
+ project.tests -> project.client "Exercise public bridge and handles" { metadata { evidence "tests/test_bridge.py; tests/test_bridge_objects.py" } }
+ project.tooling -> julia "Instantiate declared Julia environment" { metadata { evidence "justfile:julia-deps; julia_env/Project.toml" } }
+}
+views {
+ view index { title "Repository and runtime dependencies" include * autoLayout TopBottom }
+ view transport of project { title "Client, supervisor and Julia process boundary" include project.client, project.supervisor, julia, project.worker, project.conversion autoLayout TopBottom }
+ view adapters of project { title "Conversions and mathematical adapters" include project.client, project.conversion, project.realization, project.localization, sage, project.worker autoLayout TopBottom }
+ view development of project { title "Packaging and test ownership" include project.tooling, project.tests, project.client, julia autoLayout TopBottom }
+}

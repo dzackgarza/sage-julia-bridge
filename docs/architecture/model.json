@@ -1,0 +1,1393 @@
+{
+  "_stage": "computed",
+  "projectId": "dzackgarza-sage-julia-bridge",
+  "project": {
+    "id": "dzackgarza-sage-julia-bridge",
+    "title": "Sage–Julia bridge architecture",
+    "metadata": {
+      "description": "Current source-derived architecture. Responsibilities, evidence, entrypoints, state, and source coverage are documented in ../../ARCHITECTURE.md."
+    }
+  },
+  "specification": {
+    "tags": {
+      "build": {
+        "color": "tomato"
+      },
+      "external": {
+        "color": "grass"
+      },
+      "owned": {
+        "color": "blue"
+      },
+      "test": {
+        "color": "ruby"
+      }
+    },
+    "elements": {
+      "repository": {
+        "style": {}
+      },
+      "library": {
+        "style": {}
+      },
+      "application": {
+        "style": {}
+      },
+      "subsystem": {
+        "style": {}
+      },
+      "externalProcess": {
+        "style": {}
+      }
+    },
+    "relationships": {},
+    "deployments": {},
+    "metadataKeys": [
+      "entrypoints",
+      "evidence",
+      "sourcePaths",
+      "sourceRevision",
+      "state"
+    ],
+    "customColors": {}
+  },
+  "elements": {
+    "project": {
+      "metadata": {
+        "sourceRevision": "c01bfc8d647ffdb291bfb5d326abc4938c3fd830"
+      },
+      "style": {},
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Sage client, supervised Julia worker, retained-object runtime and explicit mathematical adapters."
+      },
+      "title": "sage-julia-bridge",
+      "kind": "repository",
+      "id": "project"
+    },
+    "sage": {
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "description": {
+        "txt": "Owns Parent, Element, ring, matrix, field and morphism implementations."
+      },
+      "title": "Sage runtime",
+      "kind": "library",
+      "id": "sage"
+    },
+    "julia": {
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "description": {
+        "txt": "Executes the owned Julia kernel and supplies backend objects and algorithms."
+      },
+      "title": "Julia and Oscar",
+      "kind": "externalProcess",
+      "id": "julia"
+    },
+    "project.client": {
+      "metadata": {
+        "sourcePaths": [
+          "src/sage_julia_bridge/interface.py",
+          "src/sage_julia_bridge/__init__.py",
+          "src/sage_julia_bridge/errors.py",
+          "src/sage_julia_bridge/py.typed"
+        ],
+        "entrypoints": [
+          "Julia",
+          "julia",
+          "JuliaHandle",
+          "batch_ref"
+        ],
+        "state": "Session/generation, lock, pending releases and stderr tail"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/interface.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Public Julia/JuliaHandle APIs, request serialization, session identity and error mapping."
+      },
+      "title": "Python bridge and handles",
+      "kind": "library",
+      "id": "project.client"
+    },
+    "project.supervisor": {
+      "metadata": {
+        "sourcePaths": "src/sage_julia_bridge/_worker_supervisor.py"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/_worker_supervisor.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Own the backend process group until the Python owner releases its POSIX lock."
+      },
+      "title": "Worker supervisor",
+      "kind": "application",
+      "id": "project.supervisor"
+    },
+    "project.worker": {
+      "metadata": {
+        "sourcePaths": [
+          "src/sage_julia_bridge/julia_worker.jl",
+          "src/sage_julia_bridge/julia_bridge.jl"
+        ],
+        "state": "Worker handle/reference tables, MRDI imported references and batch-local bindings"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/julia_bridge.jl"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Dispatch operations and batches; retain backend objects and return structured values or errors."
+      },
+      "title": "Julia kernel and protocol",
+      "kind": "application",
+      "id": "project.worker"
+    },
+    "project.conversion": {
+      "metadata": {
+        "sourcePaths": [
+          "src/sage_julia_bridge/conversion.py",
+          "src/sage_julia_bridge/mrdi.py"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/mrdi.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Extensible encoders/materializers plus whitelisted MRDI Sage serialization."
+      },
+      "title": "Value conversion and MRDI",
+      "kind": "subsystem",
+      "id": "project.conversion"
+    },
+    "project.realization": {
+      "metadata": {
+        "sourcePaths": "src/sage_julia_bridge/realization.py"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/realization.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Parent-compatible Sage morphisms backed by retained Oscar maps and materializers."
+      },
+      "title": "Sage–Oscar realization maps",
+      "kind": "subsystem",
+      "id": "project.realization"
+    },
+    "project.localization": {
+      "metadata": {
+        "sourcePaths": [
+          "src/sage_julia_bridge/localization.py",
+          "src/sage_julia_bridge/localization_backend.jl"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/localization.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Sage localization parents/elements/ideals and residue maps backed by Oscar calls."
+      },
+      "title": "Prime localization adapters",
+      "kind": "subsystem",
+      "id": "project.localization"
+    },
+    "project.tooling": {
+      "metadata": {
+        "sourcePaths": [
+          "pyproject.toml",
+          "uv.lock",
+          "justfile",
+          ".github/",
+          ".envrc",
+          ".gitignore",
+          "src/sage_julia_bridge/julia_env/Project.toml"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/julia_env/Project.toml"
+        }
+      ],
+      "tags": [
+        "owned",
+        "build"
+      ],
+      "description": {
+        "txt": "Hatchling distribution, Julia dependency project and shared QC recipes/workflow."
+      },
+      "title": "Packaging and environment",
+      "kind": "subsystem",
+      "id": "project.tooling"
+    },
+    "project.tests": {
+      "metadata": {
+        "sourcePaths": "tests/"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/tests/test_bridge.py"
+        }
+      ],
+      "tags": [
+        "owned",
+        "test"
+      ],
+      "description": {
+        "txt": "Transport, object/coercion/codec behavior, process supervision and artifact environment tests."
+      },
+      "title": "Bridge contract tests",
+      "kind": "subsystem",
+      "id": "project.tests"
+    }
+  },
+  "relations": {
+    "dkjwrc": {
+      "metadata": {
+        "evidence": "interface.py:Julia._ensure_process"
+      },
+      "source": {
+        "model": "project.client"
+      },
+      "target": {
+        "model": "project.supervisor"
+      },
+      "id": "dkjwrc",
+      "title": "Launch Python supervisor with owner-lock FD"
+    },
+    "1vd01ra": {
+      "metadata": {
+        "evidence": "_worker_supervisor.py:_supervise"
+      },
+      "source": {
+        "model": "project.supervisor"
+      },
+      "target": {
+        "model": "julia"
+      },
+      "id": "1vd01ra",
+      "title": "Spawn, monitor and reap process group"
+    },
+    "a6tuf5": {
+      "metadata": {
+        "evidence": "julia_worker.jl:Base.include"
+      },
+      "source": {
+        "model": "julia"
+      },
+      "target": {
+        "model": "project.worker"
+      },
+      "id": "a6tuf5",
+      "title": "Load packaged kernel"
+    },
+    "19ov64b": {
+      "metadata": {
+        "evidence": "interface.py:_request_unlocked; julia_bridge.jl:eachline(stdin)"
+      },
+      "source": {
+        "model": "project.client"
+      },
+      "target": {
+        "model": "project.worker"
+      },
+      "id": "19ov64b",
+      "title": "Send Base64/JSON requests over stdio"
+    },
+    "1htzjo": {
+      "metadata": {
+        "evidence": "interface.py:_encode_value/_decode_value"
+      },
+      "source": {
+        "model": "project.client"
+      },
+      "target": {
+        "model": "project.conversion"
+      },
+      "id": "1htzjo",
+      "title": "Encode values and materialize results"
+    },
+    "ar4pft": {
+      "metadata": {
+        "evidence": "mrdi.py:_decode_parent/_element_from_data"
+      },
+      "source": {
+        "model": "project.conversion"
+      },
+      "target": {
+        "model": "sage"
+      },
+      "id": "ar4pft",
+      "title": "Construct typed Sage parents and values"
+    },
+    "186pxbq": {
+      "metadata": {
+        "evidence": "realization.py:SageOscarRealizationMap._call_"
+      },
+      "source": {
+        "model": "project.realization"
+      },
+      "target": {
+        "model": "project.client"
+      },
+      "id": "186pxbq",
+      "title": "Invoke retained backend map"
+    },
+    "655wlw": {
+      "metadata": {
+        "evidence": "localization.py:PrimeLocalizationMap"
+      },
+      "source": {
+        "model": "project.localization"
+      },
+      "target": {
+        "model": "project.realization"
+      },
+      "id": "655wlw",
+      "title": "Build Sage realization morphisms"
+    },
+    "1yhixfc": {
+      "metadata": {
+        "evidence": "localization.py:prime_localization/_oscar_residue_realization"
+      },
+      "source": {
+        "model": "project.localization"
+      },
+      "target": {
+        "model": "project.client"
+      },
+      "id": "1yhixfc",
+      "title": "Call Oscar localization, quotient and residue operations"
+    },
+    "18aqfo4": {
+      "metadata": {
+        "evidence": "julia_bridge.jl:backend adapter inclusion loop"
+      },
+      "source": {
+        "model": "project.worker"
+      },
+      "target": {
+        "model": "project.localization"
+      },
+      "id": "18aqfo4",
+      "title": "Include localization backend adapter"
+    },
+    "s9ycm4": {
+      "metadata": {
+        "evidence": "tests/test_bridge.py; tests/test_bridge_objects.py"
+      },
+      "source": {
+        "model": "project.tests"
+      },
+      "target": {
+        "model": "project.client"
+      },
+      "id": "s9ycm4",
+      "title": "Exercise public bridge and handles"
+    },
+    "1ypbr3z": {
+      "metadata": {
+        "evidence": "justfile:julia-deps; julia_env/Project.toml"
+      },
+      "source": {
+        "model": "project.tooling"
+      },
+      "target": {
+        "model": "julia"
+      },
+      "id": "1ypbr3z",
+      "title": "Instantiate declared Julia environment"
+    }
+  },
+  "globals": {
+    "predicates": {},
+    "dynamicPredicates": {},
+    "styles": {}
+  },
+  "views": {
+    "index": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Repository and runtime dependencies",
+      "id": "index",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "6bbwkv",
+          "parent": null,
+          "source": "project",
+          "target": "sage",
+          "label": "Construct typed Sage parents and values",
+          "relations": [
+            "ar4pft"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1ugalus",
+          "parent": null,
+          "source": "project",
+          "target": "julia",
+          "label": "[...]",
+          "relations": [
+            "1vd01ra",
+            "1ypbr3z"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "hbbnc4",
+          "parent": null,
+          "source": "julia",
+          "target": "project",
+          "label": "Load packaged kernel",
+          "relations": [
+            "a6tuf5"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "hbbnc4"
+          ],
+          "outEdges": [
+            "6bbwkv",
+            "1ugalus"
+          ],
+          "title": "sage-julia-bridge",
+          "modelRef": "project",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Sage client, supervised Julia worker, retained-object runtime and explicit mathematical adapters."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourceRevision": "c01bfc8d647ffdb291bfb5d326abc4938c3fd830"
+          },
+          "kind": "repository",
+          "navigateTo": "transport"
+        },
+        {
+          "id": "sage",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "6bbwkv"
+          ],
+          "outEdges": [],
+          "title": "Sage runtime",
+          "modelRef": "sage",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Owns Parent, Element, ring, matrix, field and morphism implementations."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "julia",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1ugalus"
+          ],
+          "outEdges": [
+            "hbbnc4"
+          ],
+          "title": "Julia and Oscar",
+          "modelRef": "julia",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Executes the owned Julia kernel and supplies backend objects and algorithms."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "externalProcess"
+        }
+      ],
+      "hash": "xIu_XD743OdC-oR-d3c7198kxOX3zadAZCmm9Unzn4o"
+    },
+    "transport": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Client, supervisor and Julia process boundary",
+      "id": "transport",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "cxdfvn",
+          "parent": null,
+          "source": "project.client",
+          "target": "project.supervisor",
+          "label": "Launch Python supervisor with owner-lock FD",
+          "relations": [
+            "dkjwrc"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "yhuo7u",
+          "parent": null,
+          "source": "project.supervisor",
+          "target": "julia",
+          "label": "Spawn, monitor and reap process group",
+          "relations": [
+            "1vd01ra"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "176705h",
+          "parent": null,
+          "source": "project.client",
+          "target": "project.worker",
+          "label": "Send Base64/JSON requests over stdio",
+          "relations": [
+            "19ov64b"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "h5jufw",
+          "parent": null,
+          "source": "julia",
+          "target": "project.worker",
+          "label": "Load packaged kernel",
+          "relations": [
+            "a6tuf5"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1ylvpcb",
+          "parent": null,
+          "source": "project.client",
+          "target": "project.conversion",
+          "label": "Encode values and materialize results",
+          "relations": [
+            "1htzjo"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.client",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "cxdfvn",
+            "176705h",
+            "1ylvpcb"
+          ],
+          "title": "Python bridge and handles",
+          "modelRef": "project.client",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Public Julia/JuliaHandle APIs, request serialization, session identity and error mapping."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/sage_julia_bridge/interface.py",
+              "src/sage_julia_bridge/__init__.py",
+              "src/sage_julia_bridge/errors.py",
+              "src/sage_julia_bridge/py.typed"
+            ],
+            "entrypoints": [
+              "Julia",
+              "julia",
+              "JuliaHandle",
+              "batch_ref"
+            ],
+            "state": "Session/generation, lock, pending releases and stderr tail"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/interface.py"
+            }
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "project.supervisor",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "cxdfvn"
+          ],
+          "outEdges": [
+            "yhuo7u"
+          ],
+          "title": "Worker supervisor",
+          "modelRef": "project.supervisor",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Own the backend process group until the Python owner releases its POSIX lock."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/sage_julia_bridge/_worker_supervisor.py"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/_worker_supervisor.py"
+            }
+          ],
+          "kind": "application"
+        },
+        {
+          "id": "project.conversion",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1ylvpcb"
+          ],
+          "outEdges": [],
+          "title": "Value conversion and MRDI",
+          "modelRef": "project.conversion",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Extensible encoders/materializers plus whitelisted MRDI Sage serialization."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/sage_julia_bridge/conversion.py",
+              "src/sage_julia_bridge/mrdi.py"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/mrdi.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "julia",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "yhuo7u"
+          ],
+          "outEdges": [
+            "h5jufw"
+          ],
+          "title": "Julia and Oscar",
+          "modelRef": "julia",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Executes the owned Julia kernel and supplies backend objects and algorithms."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "externalProcess"
+        },
+        {
+          "id": "project.worker",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "176705h",
+            "h5jufw"
+          ],
+          "outEdges": [],
+          "title": "Julia kernel and protocol",
+          "modelRef": "project.worker",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Dispatch operations and batches; retain backend objects and return structured values or errors."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/sage_julia_bridge/julia_worker.jl",
+              "src/sage_julia_bridge/julia_bridge.jl"
+            ],
+            "state": "Worker handle/reference tables, MRDI imported references and batch-local bindings"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/julia_bridge.jl"
+            }
+          ],
+          "kind": "application"
+        }
+      ],
+      "hash": "pi9U7Y8RAc4-xoG6XYP1gLJpt-OtVxs2qAvs9utnAqI"
+    },
+    "adapters": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Conversions and mathematical adapters",
+      "id": "adapters",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "1ylvpcb",
+          "parent": null,
+          "source": "project.client",
+          "target": "project.conversion",
+          "label": "Encode values and materialize results",
+          "relations": [
+            "1htzjo"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1kp13c7",
+          "parent": null,
+          "source": "project.realization",
+          "target": "project.client",
+          "label": "Invoke retained backend map",
+          "relations": [
+            "186pxbq"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1gc5ki8",
+          "parent": null,
+          "source": "project.localization",
+          "target": "project.client",
+          "label": "Call Oscar localization, quotient and residue operations",
+          "relations": [
+            "1yhixfc"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "16ckijh",
+          "parent": null,
+          "source": "project.localization",
+          "target": "project.realization",
+          "label": "Build Sage realization morphisms",
+          "relations": [
+            "655wlw"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "18rflfd",
+          "parent": null,
+          "source": "project.conversion",
+          "target": "sage",
+          "label": "Construct typed Sage parents and values",
+          "relations": [
+            "ar4pft"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "176705h",
+          "parent": null,
+          "source": "project.client",
+          "target": "project.worker",
+          "label": "Send Base64/JSON requests over stdio",
+          "relations": [
+            "19ov64b"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "t1kscf",
+          "parent": null,
+          "source": "project.worker",
+          "target": "project.localization",
+          "label": "Include localization backend adapter",
+          "relations": [
+            "18aqfo4"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.localization",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "t1kscf"
+          ],
+          "outEdges": [
+            "1gc5ki8",
+            "16ckijh"
+          ],
+          "title": "Prime localization adapters",
+          "modelRef": "project.localization",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Sage localization parents/elements/ideals and residue maps backed by Oscar calls."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/sage_julia_bridge/localization.py",
+              "src/sage_julia_bridge/localization_backend.jl"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/localization.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.realization",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "16ckijh"
+          ],
+          "outEdges": [
+            "1kp13c7"
+          ],
+          "title": "Sage–Oscar realization maps",
+          "modelRef": "project.realization",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Parent-compatible Sage morphisms backed by retained Oscar maps and materializers."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/sage_julia_bridge/realization.py"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/realization.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.client",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1kp13c7",
+            "1gc5ki8"
+          ],
+          "outEdges": [
+            "1ylvpcb",
+            "176705h"
+          ],
+          "title": "Python bridge and handles",
+          "modelRef": "project.client",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Public Julia/JuliaHandle APIs, request serialization, session identity and error mapping."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/sage_julia_bridge/interface.py",
+              "src/sage_julia_bridge/__init__.py",
+              "src/sage_julia_bridge/errors.py",
+              "src/sage_julia_bridge/py.typed"
+            ],
+            "entrypoints": [
+              "Julia",
+              "julia",
+              "JuliaHandle",
+              "batch_ref"
+            ],
+            "state": "Session/generation, lock, pending releases and stderr tail"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/interface.py"
+            }
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "project.conversion",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1ylvpcb"
+          ],
+          "outEdges": [
+            "18rflfd"
+          ],
+          "title": "Value conversion and MRDI",
+          "modelRef": "project.conversion",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Extensible encoders/materializers plus whitelisted MRDI Sage serialization."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/sage_julia_bridge/conversion.py",
+              "src/sage_julia_bridge/mrdi.py"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/mrdi.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.worker",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "176705h"
+          ],
+          "outEdges": [
+            "t1kscf"
+          ],
+          "title": "Julia kernel and protocol",
+          "modelRef": "project.worker",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Dispatch operations and batches; retain backend objects and return structured values or errors."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/sage_julia_bridge/julia_worker.jl",
+              "src/sage_julia_bridge/julia_bridge.jl"
+            ],
+            "state": "Worker handle/reference tables, MRDI imported references and batch-local bindings"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/julia_bridge.jl"
+            }
+          ],
+          "kind": "application"
+        },
+        {
+          "id": "sage",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "18rflfd"
+          ],
+          "outEdges": [],
+          "title": "Sage runtime",
+          "modelRef": "sage",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Owns Parent, Element, ring, matrix, field and morphism implementations."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        }
+      ],
+      "hash": "iom2KXK7p5nzYW3OowbtukavWAxT_51s3nk2et9_Zm4"
+    },
+    "development": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Packaging and test ownership",
+      "id": "development",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "lbxgdy",
+          "parent": null,
+          "source": "project.tests",
+          "target": "project.client",
+          "label": "Exercise public bridge and handles",
+          "relations": [
+            "s9ycm4"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "cf49jm",
+          "parent": null,
+          "source": "project.tooling",
+          "target": "julia",
+          "label": "Instantiate declared Julia environment",
+          "relations": [
+            "1ypbr3z"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.tests",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "lbxgdy"
+          ],
+          "title": "Bridge contract tests",
+          "modelRef": "project.tests",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Transport, object/coercion/codec behavior, process supervision and artifact environment tests."
+          },
+          "tags": [
+            "owned",
+            "test"
+          ],
+          "metadata": {
+            "sourcePaths": "tests/"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/tests/test_bridge.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.tooling",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "cf49jm"
+          ],
+          "title": "Packaging and environment",
+          "modelRef": "project.tooling",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Hatchling distribution, Julia dependency project and shared QC recipes/workflow."
+          },
+          "tags": [
+            "owned",
+            "build"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "pyproject.toml",
+              "uv.lock",
+              "justfile",
+              ".github/",
+              ".envrc",
+              ".gitignore",
+              "src/sage_julia_bridge/julia_env/Project.toml"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/julia_env/Project.toml"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.client",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "lbxgdy"
+          ],
+          "outEdges": [],
+          "title": "Python bridge and handles",
+          "modelRef": "project.client",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Public Julia/JuliaHandle APIs, request serialization, session identity and error mapping."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/sage_julia_bridge/interface.py",
+              "src/sage_julia_bridge/__init__.py",
+              "src/sage_julia_bridge/errors.py",
+              "src/sage_julia_bridge/py.typed"
+            ],
+            "entrypoints": [
+              "Julia",
+              "julia",
+              "JuliaHandle",
+              "batch_ref"
+            ],
+            "state": "Session/generation, lock, pending releases and stderr tail"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sage-julia-bridge/blob/c01bfc8d647ffdb291bfb5d326abc4938c3fd830/src/sage_julia_bridge/interface.py"
+            }
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "julia",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "cf49jm"
+          ],
+          "outEdges": [],
+          "title": "Julia and Oscar",
+          "modelRef": "julia",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Executes the owned Julia kernel and supplies backend objects and algorithms."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "externalProcess"
+        }
+      ],
+      "hash": "WPn12a_TjqsKheszaTG6K2vzYGpSUDPwUCypfQc9Ixo"
+    }
+  },
+  "deployments": {
+    "elements": {},
+    "relations": {}
+  },
+  "imports": {},
+  "manualLayouts": {}
+}
